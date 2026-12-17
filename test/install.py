@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix="cloud install ") as directory:
     assert "research" in run(cmd, "check", "Example")
     assert json.loads(run(cmd,"launch","Example","--key","example-1")) == {
         "project":str(home/"T3/Example"),"lead":"claude-cloud","workers":["codex-cloud"]}
-    for action in ("review","publish","update","materialize"):
+    for action in ("review","publish","update","materialize","worktree"):
         assert "usage:" in run(cmd,action,"--help")
     run(cmd, "add", "Example")
     assert (home / "added").read_text().strip() == str(home / "T3/Example")

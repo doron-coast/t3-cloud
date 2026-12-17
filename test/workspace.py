@@ -156,7 +156,7 @@ test ! -f "$HOME/offline"
         assert tmp not in (cloud / "project.json").read_text()
         cli("approve", sid)
         log = prompt("WORKSPACE-EDIT")
-        assert "projects.py review" in log, log
+        assert "projects.py review" in log and "t3-cloud worktree" in log, log
         assert not (home / "client/result").exists()
         run("python3", "cloud_project.py", "setup", cwd=cloud)
         assert (client / "result").read_text() == "service data\n"
@@ -215,6 +215,45 @@ test ! -f "$HOME/offline"
         assert "+resolved" in resolved and resolved.split()[-1] != digest
         assert cli("review", sid) == review
         print("Offline staged Git review, T3 add and isolated edits passed")
+        work = home / ".t3-cloud/worktrees"
+        src = home / "client"
+        other = home / "service"
+        origin = git(other, "remote", "get-url", "origin")
+        git(other, "remote", "set-url", "origin", "https://github.com/example/moved.git")
+        cli("worktree", sid, ok=False, error="Origin changed")
+        assert not work.exists()
+        git(other, "remote", "set-url", "origin", origin)
+        git(other, "switch", "-q", "--detach", "HEAD^")
+        cli("worktree", sid, ok=False, error="HEAD changed")
+        git(other, "switch", "-q", "main")
+        assert not work.exists()
+        # An unrelated edit staged after capture stays in the original index.
+        (src / "personal").write_text("local only")
+        git(src, "add", "personal")
+        before = git(src, "write-tree")
+        output = run("python3", "t3-cloud", "worktree", sid, *local)
+        branch = output.splitlines()[0].split()[-1]
+        linked = next(work.iterdir())
+        for name, added in (("client","result"), ("service","response")):
+            path = linked / name
+            assert (path / ".git").is_file()
+            assert git(path, "branch", "--show-current") == branch
+            assert git(path, "rev-parse", "HEAD") == git(home / name, "rev-parse", "HEAD")
+            assert git(path, "remote", "get-url", "origin") == git(home/name, "remote", "get-url", "origin")
+            assert git(path, "diff", "--cached", "--name-only") == added
+            assert f"|project|add|{path.resolve()}" in (home / "t3-calls").read_text()
+        assert not (linked / "rules").exists() and not (linked / "client/personal").exists()
+        assert (linked / "client/result").read_text().strip() == "resolved"
+        git(linked / "client", "commit", "-qm", "local review")
+        git(linked / "client", "push", str(remote), "HEAD:refs/heads/" + branch)
+        assert git(remote, "show", branch + ":result") == "resolved"
+        assert git(src, "write-tree") == before and git(src, "branch", "--show-current") == "main"
+        assert not (src / "result").exists()
+        git(src, "restore", "--staged", "personal")
+        (src / "personal").unlink()
+        again = cli("worktree", sid, "--offline")
+        assert branch not in again and git(linked / "client", "log", "-1", "--format=%s") == "local review"
+        print("Linked branches, staged edits, T3 registration and original index isolation passed")
         pub = ["publish", sid, "client", "--pr", "--title", "Synthetic", "--confirm"]
         # Restrict PATH so no installed gh can run in the missing-CLI case.
         for exe in ("git", "python3"):

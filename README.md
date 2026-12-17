@@ -1,6 +1,6 @@
 # Claude Cloud and Codex Cloud for stock T3 Code
 
-Use one T3 Code project to work with Claude Cloud and Codex Cloud across multiple repositories. Each thread works in an isolated snapshot. You can message the workers directly, share checkpoints and request a combined review. Publishing requires an explicit local command. T3 stays unmodified.
+Use one T3 Code project to work with Claude Cloud and Codex Cloud across multiple repositories. Each thread works in an isolated snapshot. You can message the workers directly, share checkpoints and request a combined review. Review and publish with T3’s Git controls or use the optional batch command. T3 stays unmodified.
 
 This open-source prototype uses your own provider subscriptions, local CLI sign-ins and a personal Cloudflare Worker and D1 database. Live tests consume provider usage. Use trusted synthetic data and keep the T3 profile private. Some connector approvals still require Claude. Local commands and configuration are part of the trust boundary.
 
@@ -91,7 +91,7 @@ Review the account and matching resource names before confirming. Keep ~/.t3-clo
 
 ## Review in T3
 
-Run `t3-cloud materialize RUN_ID --add-to-t3` after a completed edit. Open the new repository projects to inspect staged files. Each checkout is disposable and has no remote. To include staged resolutions in the final diff, run `t3-cloud review RUN_ID --from-review REVIEW_ID`. [Publishing](GIT.md) requires a separate local command with a matching digest.
+For trusted repositories, run `t3-cloud review RUN_ID` and then `t3-cloud worktree RUN_ID`. Open the printed projects in T3 to inspect and commit the staged changes on fresh branches. Use `t3-cloud materialize RUN_ID --add-to-t3` for isolated copies without remotes. See [Git review and cleanup](GIT.md) before publishing.
 
 ## Tests and references
 

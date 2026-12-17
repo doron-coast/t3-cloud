@@ -2,6 +2,25 @@
 
 Use a trusted local machine. The project folder groups multiple repositories. Each review folder is a separate Git checkout so T3 can inspect its staged changes. Use a completed editable thread with a captured proposal. Replace RUN_ID with the ID in the adapter's review message.
 
+## Use native Git actions in T3
+
+For trusted local repositories, review the proposal and then open one linked Git worktree per changed repository.
+
+```bash
+t3-cloud review RUN_ID
+t3-cloud worktree RUN_ID
+```
+
+In T3, choose **New thread**, select the printed path, then check the **t3/review-** branch under **Version Control**. Open **Changes** to inspect the staged files. On T3 Code 0.1.16, the primary action can be **Commit, push & PR** when a remote exists. Open **Git action options** to choose a narrower action before clicking. A repository without a remote can still offer **Commit**. Check the remote and PR target for each repository. No cloud prompt is necessary. These are ordinary Git projects. Continue cloud conversations in their original threads.
+
+The command creates a branch with a fresh ID in each changed repository at its captured commit. The checkouts live under `~/.t3-cloud/worktrees/ID/ALIAS`. They share the source repository's Git configuration, history, remotes and refs. They have separate files and staging areas. Only use this path with trusted Git configuration and filters. Native actions can run hooks and publish independently of bridge digest checks. Setup itself never commits or pushes.
+
+Use `--offline` to skip T3 registration or `--from-review REVIEW_ID` to bring staged resolutions from isolated review. Rerunning creates fresh branches. Edits and commits stay local until pushed and do not update the cloud proposal. Avoid publishing the same change again through the batch command.
+
+A changed source HEAD or known GitHub push destination blocks setup. Attribute changes require isolated review. If setup is interrupted, inspect `git worktree list` in each source repository and the paths already printed. If only T3 registration failed, open those paths manually. After preserving your work, close the review projects and run `git worktree remove PATH` in each source repository. Git retains the branch. Never delete the worktree directory by hand.
+
+## Isolated review and optional batch publishing
+
 ```bash
 t3-cloud review RUN_ID --stat
 t3-cloud materialize RUN_ID --add-to-t3

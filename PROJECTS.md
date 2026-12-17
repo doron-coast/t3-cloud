@@ -8,6 +8,7 @@ After [installation](README.md#run-on-macos), run `t3-cloud start` and use anoth
 | --- | --- |
 | Create and register a new project | `t3-cloud new Example` |
 | [Launch a team in T3](WORKFLOWS.md) | `t3-cloud launch Example --key example-team-01` |
+| [Use native Git actions in T3](GIT.md) | `t3-cloud worktree RUN_ID` |
 | [Open disposable checkouts in T3](GIT.md) | `t3-cloud materialize RUN_ID --add-to-t3` |
 | Register offline | `t3-cloud new Example --offline` |
 | Add an existing registration to T3 | `t3-cloud add Example` |

@@ -38,7 +38,7 @@ def project(ref):
 def main():
     if sys.argv[1:2] == ["update"]:
         execute(sys.executable, root / "update.py", *sys.argv[2:])
-    if sys.argv[1:2] and sys.argv[1] in ("materialize", "publish", "review"):
+    if sys.argv[1:2] and sys.argv[1] in ("materialize", "publish", "review", "worktree"):
         execute(sys.executable, root / "projects.py", *sys.argv[1:])
     parser = argparse.ArgumentParser(description="Local controls for Claude Cloud and Codex Cloud in T3.")
     commands = parser.add_subparsers(dest="cmd", required=True)
@@ -62,6 +62,7 @@ def main():
     team.add_argument("--limit", type=int, default=10)
     team.add_argument("--minutes", type=int, default=60)
     commands.add_parser("update", help="Check or apply a verified bridge release")
+    commands.add_parser("worktree", help="Stage cloud changes on new linked branches in T3")
     commands.add_parser("materialize", help="Create disposable Git checkouts for T3 review")
     commands.add_parser("review", help="Inspect captured changes or staged resolutions")
     commands.add_parser("publish", help="Publish reviewed changes with explicit digest confirmation")

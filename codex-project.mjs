@@ -177,7 +177,8 @@ export async function prepare(id, state, text, job, fail, wake) {
           : "review";
       return (
         result +
-        (action ? " · `python3 projects.py " + action + " " + id + "`" : "")
+        (action ? " · `python3 projects.py " + action + " " + id + "`" +
+          (action === "review" ? " · Open linked branches in T3 with `t3-cloud worktree " + id + "`" : "") : "")
       );
     },
   };

@@ -534,6 +534,57 @@ def offline(folder, *args, data=None):
     )
 
 
+def worktrees(run, state, trees, add):
+    """Hand a validated proposal to Git, leaving the original index untouched."""
+    key = str(uuid.uuid4())
+    dest = ROOT / "worktrees" / key
+    branch = "t3/review-" + key
+    # Check every source before creating any branches. Local edits are fine.
+    patches = {}
+    common_dirs = set()
+    for name in trees:
+        info = state["repos"][name]
+        src = Path(info["src"])
+        base = info["base"]
+        require(src.is_dir() and Path(git(src, "rev-parse", "--show-toplevel").decode().strip()).resolve() == src.resolve(),
+                f"Missing or moved checkout for {name}")
+        common = (src / git(src, "rev-parse", "--git-common-dir").decode().strip()).resolve()
+        require(common not in common_dirs, "Two changed aliases share a Git repository. Use isolated review.")
+        common_dirs.add(common)
+        require(git(src, "rev-parse", "HEAD").decode().strip() == base,
+                f"HEAD changed for {name}. Use isolated review or start a fresh thread.")
+        if info["origin"]:
+            require(b"origin" in git(src, "remote").splitlines() and
+                    git(src, "remote", "get-url", "--push", "origin").decode().strip() == info["origin"],
+                    f"Origin changed for {name}. Check the repository before continuing.")
+        store = run / (name + ".git")
+        paths = git(store, "diff", "--cached", "--name-only", "--no-renames", "-z", base)
+        require(not any(p.lower().split(b"/")[-1] == b".gitattributes" for p in paths.split(b"\0")),
+                "Review attribute changes in isolation before materializing a worktree")
+        patches[name] = git(store, "diff", "--cached", "--binary", "--no-ext-diff",
+                            "--no-textconv", "--no-renames", base)
+    dest.mkdir(mode=0o700, parents=True)
+    print("Worktree branch", branch, flush=True)
+    for name, tree in trees.items():
+        info = state["repos"][name]
+        checkout = dest / name
+        print(name, "·", checkout, flush=True)
+        try:
+            git(info["src"], "-c", "branch.autoSetupMerge=false", "worktree", "add",
+                "-b", branch, str(checkout), info["base"])
+            subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "apply", "--index",
+                            "--whitespace=nowarn", "-"], input=patches[name], cwd=checkout,
+                           timeout=40, stderr=subprocess.DEVNULL, check=True)
+            if git(checkout, "write-tree").decode().strip() != tree:
+                raise ValueError("Unexpected staged tree")
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            raise ValueError(f"Worktree setup incomplete for {name}. Inspect the printed paths "
+                             "with git worktree list. No T3 projects added.") from exc
+    if add:
+        for name in trees:
+            add_to_t3(dest / name, review=True)
+
+
 def materialize(run, state, trees, add):
     key = str(uuid.uuid4())
     root = ROOT / "reviews"
@@ -654,6 +705,8 @@ def review(run, state, args):
                 end="",
                 flush=True,
             )
+    if args.action == "worktree":
+        return worktrees(run, state, trees, not args.offline)
     if args.action == "materialize":
         return materialize(run, state, trees, args.add_to_t3)
     if args.action == "review" and args.stat:
@@ -792,7 +845,7 @@ def main():
     create.add_argument("--read-only", action="store_true")
     create.add_argument("--codex-relay", action="store_true")
     create.add_argument("--team", action="store_true")
-    for action in ("prepare", "receive", "review", "approve", "publish", "share", "materialize"):
+    for action in ("prepare", "receive", "review", "approve", "publish", "share", "materialize", "worktree"):
         sub = subs.add_parser(action)
         sub.add_argument("id")
         if action == "prepare":
@@ -801,9 +854,11 @@ def main():
             sub.add_argument("--checkpoint", action="append", default=[])
             for opt in ("fresh", "bound", "research"):
                 sub.add_argument("--" + opt, action="store_true")
-        if action in ("review", "publish"):
+        if action in ("review", "publish", "worktree"):
             sub.add_argument("--from-review", type=lambda value: str(uuid.UUID(value)),
                              help="Use staged changes in the specified local review.")
+        if action == "worktree":
+            sub.add_argument("--offline", action="store_true", help="Skip adding linked checkouts to T3.")
         if action == "materialize":
             sub.add_argument("--add-to-t3", action="store_true", help="Open each offline checkout in T3.")
         if action == "review":
@@ -849,6 +904,10 @@ def main():
     if args.action == "init":
         return init(args)
     require(str(uuid.UUID(args.id)) == args.id, "Invalid run ID")
+    if args.action == "worktree":
+        require(not any(k in os.environ for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
+                    "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")),
+                "Unset Git directory and index overrides before creating worktrees")
     RUNS.mkdir(parents=True, exist_ok=True)
     run = RUNS / args.id
     with (RUNS / (args.id + ".lock")).open("a") as lock:

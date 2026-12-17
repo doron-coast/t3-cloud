@@ -160,9 +160,9 @@ def run(browser, url, home):
         state = next(s for s in home.glob(".t3-cloud/runs/*/state.json")
                      if any(json.loads(s.read_text()).get("changes", {}).values()))
         local = dict(HOME=str(home), PATH=str(home)+":"+os.environ["PATH"])
-        subprocess.run(["python3", "t3-cloud", "materialize", state.parent.name, "--add-to-t3"],
+        subprocess.run(["python3", "t3-cloud", "worktree", state.parent.name],
                        cwd=root, env=local, check=True)
-        checkout = next(home.glob(".t3-cloud/reviews/*/client"))
+        checkout = next(home.glob(".t3-cloud/worktrees/*/client"))
         assert subprocess.check_output(["git","diff","--cached","--name-only"],
                                        cwd=checkout, env=local).strip() == b"result"
         p.get_by_role("button", name="New thread", exact=True).click()
@@ -170,9 +170,13 @@ def run(browser, url, home):
         if not palette.is_visible():
             p.get_by_role("combobox", name=re.compile("^(No project|Example)$")).first.click()
         p.get_by_role("option", name=re.compile("^client ")).first.click()
-        p.get_by_role("button",name=re.compile("Changes Uncommitted [1-9]")).click()
+        branch = subprocess.check_output(["git", "branch", "--show-current"],
+                                         cwd=checkout, env=local, text=True).strip()
+        p.get_by_role("combobox", name="Branch: " + branch, exact=True).first.wait_for()
+        p.get_by_role("button", name="Git action options", exact=True).wait_for()
+        p.get_by_role("button", name=re.compile("^Changes (?:Uncommitted|vs .+) [1-9]")).click()
         p.get_by_text("result",exact=True).last.wait_for()
-        print("Stock T3 lists the disposable Git project with its staged result", flush=True)
+        print("Stock T3 lists the linked worktree with its staged result", flush=True)
         return
     select_claude()
     if os.environ.get("TEST_RESEARCH"):
