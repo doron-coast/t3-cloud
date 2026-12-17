@@ -4,6 +4,10 @@ Use `cloud-team` when you want to give the lead a goal and continue talking to e
 
 ## Start in T3
 
+For a fresh project, run `t3-cloud new Example --launch`, enable Codex transfer and review the registration. The wizard adds the project and requests the default team. If the launch response is lost, reuse the printed command and key. Continue with [the launch decision](#decide-before-opening-sessions).
+
+### Existing registration or custom team
+
 Use a newly registered team project already added to T3. Keep `t3-cloud start` running and enable Workflows in T3 settings. Use synthetic repositories first. If you use a custom workflow directory, install all bundled workflow files together. The example below uses stock T3 Code 0.1.16 on PATH and the default live profile.
 
 From a second terminal, use `t3-cloud launch Example --key example-team-01`. Choose a lead with `--lead` and repeat `--worker` to customize the roster. The equivalent direct T3 command follows. Start the workflow with a unique key. Replace the example path with the project's canonical absolute folder. Reuse the same key and input to look up the same run after a lost response.

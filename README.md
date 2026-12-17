@@ -11,20 +11,18 @@ Install Node.js 22.13+ with npm, Git, Python 3.11+, and the official Claude Code
 Install the stock `t3` CLI for project and workflow commands. We tested T3 Code 0.1.16 on Linux. The launcher can use npx for the server alone. Stop older T3 Cloud servers and dispatchers first. Extract the trusted release, then run these commands in its folder.
 
 ```bash
-python3 install.py
-export PATH="$HOME/.local/bin:$PATH"
-t3-cloud doctor
+python3 install.py --start
 ```
 
-The installer copies only release files to a private versioned directory under `~/.local/share/t3-cloud` and adds a command in `~/.local/bin`. It leaves shell startup files alone. Use the export in each new terminal if needed. The doctor checks local tools and saved paths. It does not check provider logins or relay connectivity.
+This installs the bridge, checks prerequisites, offers the Claude folder trust step on first use and starts T3. If you open Claude, review the folder and type `/exit` to continue. The live launcher verifies your relay or asks before creating a Worker and D1. Keep this terminal open.
+
+For installation only, omit `--start`. Run `~/.local/bin/t3-cloud doctor` for offline checks and `~/.local/bin/t3-cloud relay check` to verify an existing relay. No shell configuration is changed. In each terminal where `t3-cloud` is missing, run `export PATH="$HOME/.local/bin:$PATH"` or use its full path.
 
 **Moving from a Downloads installation** — if the doctor flags stale adapter paths, stop the server and preview `t3-cloud rebind`. Verify the old and new paths, then run `t3-cloud rebind --apply` and repeat the doctor check. This only updates recognized default live profiles and saves the original settings in a private adjacent backup. Custom profiles require manual review. Keep the previous installation until the new one works.
 
-```bash
-t3-cloud start
-```
+For subsequent launches, run `~/.local/bin/t3-cloud start`.
 
-This uses your default Codex environment, the isolated default live profile and bundled workflows. Keep this terminal open. To try the local Codex simulator instead, run `t3-cloud demo`. Neither the installer nor the doctor deploys anything.
+This uses your default Codex environment, the isolated default live profile and bundled workflows. Keep this terminal open. To try the local Codex simulator instead, run `t3-cloud demo`. Installation alone and offline checks never deploy resources.
 
 If Claude needs onboarding or a folder trust decision, stop T3 and run `t3-cloud trust` in Terminal. This opens Claude in an empty Git repository at the exact staging path. Review the prompt, then type `/exit` without sending a task. The temporary directory is removed on exit. Claude may remember your trust for future launches at that path, including the adapter hooks and project files. Only do this with trusted code. Restart T3 using the command above. Connector approvals are separate.
 
@@ -41,14 +39,12 @@ A warning about generateThreadTitle is expected if T3 tries to generate a title.
 Use a disposable project first. The installed T3 CLI must match your server for the workflow commands. Enable Workflows in settings if this is an existing profile. Keep the server running and open a second terminal with the same PATH.
 
 ```bash
-t3-cloud new Example
-t3-cloud list
-t3-cloud check Example
+~/.local/bin/t3-cloud new Example --launch
 ```
 
-Use an empty folder or a short name. A short name creates a folder under `~/T3`. Enter each local checkout as `alias=path`, then press Return on a blank line. Review the snapshot list before registering. The wizard adds the folder to T3 without starting cloud work. If the server is offline, use `t3-cloud new Example --offline` and later `t3-cloud add Example`. Use a full folder path for duplicate names.
+Enter each trusted checkout as `alias=path`, then press Return on a blank line. Include your shared instructions repository here too. Select the access mode and enable Codex snapshot transfer for this mixed team. After you confirm registration, T3 asks whether to start a Claude lead and a Codex worker. **Stop** leaves the registration in place. **Start** sends committed snapshots to the providers and consumes subscription usage.
 
-For a new team project with Codex transfer enabled, run `t3-cloud launch Example --key example-team-01`. Open the **launch** question in T3 and choose **Start** or **Stop**. The default team is a Claude lead and a Codex worker. Reuse the key on retry. [Choose other providers and workers](WORKFLOWS.md).
+Omit `--launch` to register without a team request. Use `--offline` to defer adding the folder to T3, then `t3-cloud add Example`. A short name creates a folder under `~/T3`. Use the full folder path for duplicate names. Inspect registrations with `t3-cloud list` and `t3-cloud check Example`. To recover a launch, reuse the printed key. [Choose other providers and workers](WORKFLOWS.md).
 
 For an initialized team with a lead and at least one worker, `t3-cloud team Example` starts native queued peer delivery with a default budget of ten automatic turns in sixty minutes. It can spend provider usage. Change the limits with `--limit` and `--minutes`. Stop with Ctrl-C. Use `TEAM CHANGES` in a thread to see its file summary or `t3-cloud review RUN_ID --stat` in Terminal.
 
@@ -63,6 +59,7 @@ For the source commands below, run them from the matching release directory or `
 | Check for verified bridge updates | [Opt-in updates](UPDATES.md) |
 | Delegate time-limited testing on the same Worker | [Isolated test grants](RELAY.md) |
 | Check trust boundaries or report a problem | [Security](SECURITY.md) |
+| See which features use stock T3 | [Native T3 audit](NATIVE.md) |
 | Work across several repositories | [Register a project](PROJECTS.md#set-up-a-team) |
 | Give two agents independent tasks and combine their work for review | [Native paired review](PROJECTS.md#native-paired-review) |
 | Coordinate a lead and workers while messaging individual threads | [Interactive delivery](PROJECTS.md#native-delivery-for-interactive-teams) |

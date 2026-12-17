@@ -28,7 +28,7 @@ def fake(self,req,timeout=0):
     return io.BytesIO(json.dumps({'success':True,'result':result}).encode())
 with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,HOME=tmp),patch('urllib.request.OpenerDirector.open',fake),patch('getpass.getpass',return_value='synthetic'),patch.object(sys.stdin,'isatty',return_value=True):
     state=Path(tmp)/'.t3-cloud/relay.json'
-    for args,answers in [([],[account,account]),([],[]),(['upgrade'],['UPGRADE']),(['cleanup'],['DELETE'])]:
+    for args,answers in [([],[account,account]),([],[]),(['check'],[]),(['upgrade'],['UPGRADE']),(['cleanup'],['DELETE'])]:
         with patch.object(sys,'argv',['setup.py']+args),patch('builtins.input',side_effect=answers):
             try:runpy.run_path(str(base/'setup.py'),run_name='__main__')
             except SystemExit as e:assert not e.code
@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,HOME=tmp),patch(
     data=dict(url="https://t3-trial-"+"0"*16+".example.workers"+".dev",ready=True,
               grant="1"*32+"."+str(int(time.time())+120), key="a"*64)
     record=Path(tmp)/".t3-cloud/relay.json"
-    for command, expected in [(["accept"],None),(["accept"],"empty testing profile"),(["cleanup"],"Testing profiles"),(["grant","7"],"Testing profiles"),([],None)]:
+    for command, expected in [(["accept"],None),(["accept"],"empty testing profile"),(["cleanup"],"Testing profiles"),(["grant","7"],"Testing profiles"),(["check"],None),([],None)]:
         with patch.object(sys,'argv',['setup.py']+command),patch.object(sys,'stdin',io.TextIOWrapper(io.BytesIO(json.dumps(data).encode()))):
             try:runpy.run_path(str(base/'setup.py'),run_name='__main__')
             except SystemExit as e:

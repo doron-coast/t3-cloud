@@ -1,4 +1,4 @@
-# Multi-repository Projects and team notes · v0.15.0
+# Multi-repository Projects and team notes · v0.16.0
 
 ## Installed commands
 
@@ -6,6 +6,7 @@ After [installation](README.md#run-on-macos), run `t3-cloud start` and use anoth
 
 | Action | Command |
 | --- | --- |
+| Register and request a mixed team | `t3-cloud new Example --launch` |
 | Create and register a new project | `t3-cloud new Example` |
 | [Launch a team in T3](WORKFLOWS.md) | `t3-cloud launch Example --key example-team-01` |
 | [Use native Git actions in T3](GIT.md) | `t3-cloud worktree RUN_ID` |

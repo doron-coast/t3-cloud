@@ -47,6 +47,9 @@ with tempfile.TemporaryDirectory(prefix="cloud install ") as directory:
     run(cmd, "doctor")
     assert not (home / ".t3-cloud").exists()
     assert "No relay" in run(cmd, "start", ok=False)
+    assert "No relay" in run(sys.executable, installer, "--start", ok=False)
+    assert "No deployment" in run(cmd, "relay", "check", ok=False)
+    assert not (home / ".t3-cloud/relay.json").exists()
     repo = home / "input repo"
     run("git", "init", "-q", "-b", "main", repo)
     (repo / "notes").write_text("Hello")
@@ -63,6 +66,13 @@ with tempfile.TemporaryDirectory(prefix="cloud install ") as directory:
         assert "usage:" in run(cmd,action,"--help")
     run(cmd, "add", "Example")
     assert (home / "added").read_text().strip() == str(home / "T3/Example")
+    assert "mixed team" in run(cmd, "new", "Mixed", "--launch", text=answers, ok=False)
+    mixed = answers.replace("research\nn\nyes", "research\ny\nyes")
+    cancel = run(cmd, "new", "Mixed", "--launch", text=mixed.replace("yes", "no"))
+    assert "Cancelled" in cancel and "Choose Start" not in cancel
+    connected = run(cmd, "new", "Mixed", "--launch", text=mixed)
+    assert "Choose Start" in connected and "--key team-" in connected
+    assert json.loads(connected.splitlines()[-1])["project"] == str(home/"T3/Mixed")
     run(cmd, "new", str(home / "other/Example"), text=answers)
     assert "ambiguous" in run(cmd, "check", "Example", ok=False)
     assert "research" in run(cmd, "check", home / "other/Example")

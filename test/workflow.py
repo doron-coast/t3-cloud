@@ -1,5 +1,6 @@
 """Stock T3 workflow test with an isolated server and synthetic providers."""
 import json
+from pathlib import Path
 import os
 import subprocess
 import time
@@ -93,6 +94,16 @@ def exercise(home, env, root, restart):
 
         registration = next(home.glob(".t3-cloud/projects/*.json"))
         original = registration.read_text()
+        if os.environ.get("TEST_INSTALLED"):
+            src = Path(project).parent / "client"
+            result = subprocess.check_output([home/".local/bin/t3-cloud", "new", "Guided", "--launch"],
+                env=cli, cwd=root, text=True, input=f"client={src}\n\n\nresearch\ny\nyes\n", timeout=45)
+            key = next(line.split()[-1] for line in result.splitlines() if "--key team-" in line)
+            guided = json.loads(call(home/".local/bin/t3-cloud", "launch", "Guided", "--key", key))["run"]["runId"]
+            wait(guided, "waiting", "launch")
+            call("t3","workflow","signal",'{"choice":"Stop"}',"--run",guided,"--wait","launch","--id","stop")
+            assert wait(guided,"completed")["run"]["result"]["members"] == []
+            print("Guided onboarding reached native T3 approval. Stop launched no providers.", flush=True)
         run = launch_team("changed")
         wait(run, "waiting", "launch")
         registration.write_text(json.dumps(dict(json.loads(original), readonly=True)))

@@ -54,9 +54,17 @@ def main():
     commands.add_parser("rebind", help="Preview changed adapter paths").add_argument("--apply", action="store_true")
     new = commands.add_parser("new", help="Register a project and add it to T3")
     new.add_argument("folder", help="Empty project path or name under ~/T3")
-    new.add_argument("--offline", action="store_true", help="Skip adding to T3")
+    onboarding = new.add_mutually_exclusive_group()
+    onboarding.add_argument("--launch", action="store_true", help="Ask T3 to launch a Claude lead and Codex worker after registration")
+    onboarding.add_argument("--offline", action="store_true", help="Skip adding to T3")
     for name, help_text in [("add", "Add an existing registration to T3"), ("check", "Check local snapshots")]:
         commands.add_parser(name, help=help_text).add_argument("project")
+    relay = commands.add_parser("relay", help="Verify, upgrade or delegate the existing relay")
+    ops = relay.add_subparsers(dest="operation", required=True)
+    ops.add_parser("check", help="Verify an existing relay without creating resources")
+    ops.add_parser("upgrade", help="Update Worker code and revoke existing test grants")
+    ops.add_parser("accept", help="Receive a piped grant into an empty profile")
+    ops.add_parser("grant", help="Pipe a scoped test grant to a trusted machine").add_argument("days", type=int, choices=range(1,91), metavar="DAYS")
     team = commands.add_parser("team", help="Connect initialized threads with native queued messaging")
     team.add_argument("project")
     team.add_argument("--limit", type=int, default=10)
@@ -86,6 +94,8 @@ def main():
     def run(name, *options):
         execute(sys.executable, root / (name + ".py"), *options)
 
+    if cmd == "relay":
+        run("setup", args.operation, *([args.days] if args.operation == "grant" else []))
     if cmd == "rollback":
         run("install", "--rollback")
     if cmd == "doctor":
@@ -100,7 +110,7 @@ def main():
         folder = Path(args.folder).expanduser()
         if "/" not in args.folder:
             folder = home / "T3" / folder
-        run("projects", "wizard", folder.resolve(), *([] if args.offline else ["--add-to-t3"]))
+        run("projects", "wizard", folder.resolve(), *(["--launch"] if args.launch else [] if args.offline else ["--add-to-t3"]))
     if cmd == "list":
         run("projects", "list")
     folder = project(args.project)

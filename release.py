@@ -8,6 +8,7 @@ import zipfile
 FILES = """
 .github/workflows/release.yml
 GIT.md
+NATIVE.md
 UPDATES.md
 WORKFLOWS.md
 RELAY.md

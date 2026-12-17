@@ -120,7 +120,7 @@ def add_to_t3(folder, review=False):
     print("Added folder to T3:", folder, "· Profile:", profile)
 
 
-def wizard(folder, add=False):
+def wizard(folder, add=False, launch=False):
     folder = Path(folder).expanduser().resolve()
     require(not registry(folder).exists(), "Already registered. Use projects.py check instead.")
     print("Enter one alias=checkout path per line. Press Return on an empty line to finish.")
@@ -136,9 +136,18 @@ def wizard(folder, add=False):
     require(mode in ("editable", "plan", "research"), "Unknown project mode")
     relay = input("Enable Codex Cloud snapshot transfer via your relay? [y/N] > ").strip().lower()
     require(relay in ("", "y", "yes", "n", "no"), "Expected yes or no")
-    init(argparse.Namespace(folder=folder, repo=specs, instructions=instructions or None,
+    if launch:
+        require(relay in ("yes", "y"), "A mixed team needs Codex transfer. Use new without --launch to skip.")
+        print("T3 will ask before starting a Claude lead and a Codex worker.")
+    config = init(argparse.Namespace(folder=folder, repo=specs, instructions=instructions or None,
          plan=mode == "plan", read_only=mode == "research", team=True,
-         codex_relay=relay in ("y", "yes")), guided=True, add=add)
+         codex_relay=relay in ("y", "yes")), guided=True, add=add or launch)
+    if config and launch:
+        key = "team-" + config["team"]
+        print("Choose Start or Stop in T3. To reconnect to this launch, run", flush=True)
+        print(shlex.join(["t3-cloud", "launch", str(folder), "--key", key]), flush=True)
+        script = Path(__file__).with_name("t3-cloud")
+        os.execv(sys.executable, [sys.executable, str(script), "launch", str(folder), "--key", key])
 
 
 def init(args, guided=False, add=False):
@@ -197,6 +206,7 @@ def init(args, guided=False, add=False):
     print("Registered." if add else "Registered. Open this local folder in T3:", folder)
     if add:
         add_to_t3(folder)
+    return cfg
 
 
 def snapshot(run, cfg, research, keys):
@@ -832,6 +842,7 @@ def main():
     subs.add_parser("list")
     guided = subs.add_parser("wizard")
     guided.add_argument("folder")
+    guided.add_argument("--launch", action="store_true")
     guided.add_argument("--add-to-t3", action="store_true",
                         help="Also add the folder to the running T3 profile after registration.")
     subs.add_parser("check").add_argument("folder")
@@ -871,7 +882,7 @@ def main():
             sub.add_argument("--pr", action="store_true")
     args = parser.parse_args()
     if args.action == "wizard":
-        return wizard(args.folder, args.add_to_t3)
+        return wizard(Path(args.folder).resolve(), args.add_to_t3, args.launch)
     if args.action in ("check", "add-to-t3"):
         folder = Path(args.folder).expanduser().resolve()
         reg = registry(folder)

@@ -71,8 +71,8 @@ def validate(data):
 if __name__=='__main__':
     args=sys.argv[1:]
     issuing=len(args)==2 and args[0]=="grant" and args[1].isdigit() and 1<=int(args[1])<=90
-    if not issuing and args not in ([],["cleanup"],["upgrade"],["accept"]):
-        raise SystemExit("Use setup.py [upgrade | grant DAYS | accept | cleanup]")
+    if not issuing and args not in ([],["cleanup"],["upgrade"],["accept"],["check"]):
+        raise SystemExit("Use setup.py [check | upgrade | grant DAYS | accept | cleanup]")
     cleanup=args==["cleanup"]
     upgrade=args==["upgrade"]
     if args==["accept"]:
@@ -84,12 +84,13 @@ if __name__=='__main__':
         with record.open("x") as f:json.dump(state,f)
         sys.exit()
     if args and not record.exists():raise SystemExit("No deployment recorded.")
+    if args==["check"]:args=[]
     if record.exists():
         state=json.loads(record.read_text())
         if "grant" in state:
             if args:raise SystemExit("Testing profiles cannot manage the deployment or issue grants.")
             check()
-            print("Verified isolated test relay.")
+            print("Verified isolated test relay. Expires",time.strftime("%Y-%m-%d %H:%M UTC",time.gmtime(int(state["grant"].split(".")[1]))))
             sys.exit()
         if issuing:
             if not state.get("ready") or not state.get("test_secret"):raise SystemExit("Run setup.py upgrade first.")
@@ -106,6 +107,7 @@ if __name__=='__main__':
         if state.get('ready') and not cleanup and not upgrade:
             check()
             print('Verified. Allow HTTPS POST to',state['url'][8:])
+            print("Test grants enabled." if state.get("test_secret") else "Test grants need t3-cloud relay upgrade.")
             sys.exit()
         if not cleanup and not upgrade:raise SystemExit('Partial deployment. Run python3 setup.py cleanup first.')
     else:

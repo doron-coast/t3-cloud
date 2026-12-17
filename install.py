@@ -7,6 +7,7 @@ import shlex
 import shutil
 import sys
 import tempfile
+import subprocess
 import uuid
 
 from release import FILES
@@ -71,9 +72,21 @@ def stage(source=SOURCE, files=FILES):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rollback", action="store_true", help="Swap back to the previous installed source")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--start", action="store_true", help="Install, run offline checks and start stock T3")
+    mode.add_argument("--rollback", action="store_true", help="Swap back to the previous installed source")
     args = parser.parse_args()
     activate(args.rollback)
+    if args.start:
+        status = subprocess.run([sys.executable, COMMAND, "doctor"])
+        if status.returncode:
+            sys.exit("Installed. Resolve the checks above before running t3-cloud start.")
+        if (not (Path.home() / ".t3-cloud/t3-live-default/userdata/settings.json").exists()
+                and sys.stdin.isatty() and sys.stdout.isatty()
+                and input("Open Claude for folder trust first? Type /exit there to continue. [y/N] ").lower().strip() in ("yes", "y")):
+            if subprocess.run([sys.executable, COMMAND, "trust"]).returncode:
+                sys.exit("Claude setup stopped. Run t3-cloud trust to retry.")
+        os.execv(sys.executable, [sys.executable, str(COMMAND), "start"])
 
 
 def activate(rollback=False, source=SOURCE, files=FILES):
@@ -102,7 +115,8 @@ def activate(rollback=False, source=SOURCE, files=FILES):
     print("Installed in", ROOT)
     if shutil.which("t3-cloud") != str(COMMAND):
         print('For this terminal run  export PATH="$HOME/.local/bin:$PATH"')
-    print("Next run  t3-cloud doctor")
+    if "--start" not in sys.argv:
+        print("Next run  t3-cloud doctor")
     if current and current != dest:
         print("Restart T3 to load the selected version. Profiles and projects were left in place.")
 

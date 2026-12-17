@@ -278,7 +278,7 @@ def main():
                     install = ["python3", app / "install.py"]
                     subprocess.run(install, env=env, cwd=home, check=True)
                     args = [home / ".local/bin/t3-cloud", "start"]
-                server = start(args)
+                server = start([*install, "--start"] if installed and os.environ.get("TEST_TEAM") else args)
                 url = until(
                     r"(?<=pairingUrl: )http://127\.0\.0\.1:" + str(port) + r"/\S+"
                 )

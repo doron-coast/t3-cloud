@@ -2,6 +2,10 @@
 
 Offline tests use the real Worker handler on loopback with synthetic data. They need no login, grant or deployment. Use a grant only for live testing from another trusted machine. A grant does not sign in to either provider, extend provider sessions, dismiss approvals or change network allowlists.
 
+## Installed commands
+
+Run `t3-cloud relay check` to verify an existing relay. A delegated profile shows its expiry in UTC. The installed equivalents of the source commands below are `t3-cloud relay upgrade`, `t3-cloud relay grant 7` and `t3-cloud relay accept`. Always pipe a grant directly to a trusted receiver. A check never provisions a Worker.
+
 ## One-time setup
 
 The owner runs these commands from the installed source directory on the Mac. Fresh deployments include test support. For a pre-0.15 Worker, inspect the source first and run the upgrade during a quiet period.
