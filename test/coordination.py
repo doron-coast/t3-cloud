@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as tmp:
             reply = json.loads(line)
             if "id" in reply:
                 assert ("error" in reply) == error, reply
-                return reply.get("result"), text
+                return reply.get("error" if error else "result"), text
             text += reply["params"]["update"]["content"]["text"]
         raise AssertionError("Unexpected exit")
 
@@ -80,6 +80,18 @@ with tempfile.TemporaryDirectory() as tmp:
         def create(child):
             return rpc(child, "session/new", cwd=str(folder))[0]["sessionId"]
 
+        rejected = home / "rejected"
+        rejected.write_text(
+            "#!/bin/sh\n"
+            'if [ "$2" = --help ]; then echo --cloud --json --env; exit 0; fi\n'
+            "echo 'private RpcStatus { code: 16, .. }' >&2\nexit 1\n"
+        )
+        rejected.chmod(0o700)
+        denied = start("bridge.mjs", "--codex", rejected)
+        session = rpc(denied, "session/new", cwd=tmp)[0]["sessionId"]
+        failure, _ = rpc(denied, "session/prompt", error=True, sessionId=session,
+                         prompt=[dict(type="text", text="hello")])
+        assert "codex login" in failure["message"] and "private" not in failure["message"], failure
         c = create(codex)
         a = create(claude)
         assert "projects.py review" in send(codex, c, "WORKSPACE-EDIT")

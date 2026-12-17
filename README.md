@@ -109,6 +109,9 @@ Only newly launched Claude Cloud threads receive the updated hook. No relay rede
 - Only matching GitHub access checks and read attachments offer session reuse. PROJECT TEST sessions may additionally save a matching rule for the same local working directory and sorted repository list. These local rules are not account-bound. Remove the matching .allow files in ~/.t3-cloud/permissions to revoke them or move the whole folder to reset all project rules before switching accounts. Use a fresh session to clear session-only rules. No blanket approvals for arbitrary commands, edits, registration, push or unknown tools.
 
 ### Repeat approval handling
+
+When a permission event explicitly includes [Anthropic’s human interaction flag](https://code.claude.com/docs/en/mcp#require-approval-for-a-specific-tool), the adapter directs you to Claude immediately. The flag can be absent even for tools requiring confirmation. A T3 allow receipt confirms only the hook response. Check the tool outcome before assuming success.
+
 If the same MCP permission follows an allow without another observed tool start, the adapter defers the repeat to Claude's native approval UI. Repeated denials stay denied. Event ordering is a heuristic because PermissionRequest has no tool call ID. A signed decision receipt confirms only that the hook verified it. Check the actual result before assuming an operation ran. Run `node permission-trace.mjs` to read the latest retained permission sequence without printing thread IDs, arguments or secrets. A request number represents a hook nonce, not a tool execution. Old threads still have their original cloud hooks.
 
 ## Local browser regression test

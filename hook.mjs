@@ -96,7 +96,10 @@ if (
 )
   await emit(meta(c, d));
 if (kind === "PermissionRequest") {
-  if (permit(c, d)) {
+  if (d._meta?.["anthropic/requiresUserInteraction"] === true) {
+    // Only Claude can collect this confirmation. Leave the native prompt open.
+    await emit({ type: "attention" });
+  } else if (permit(c, d)) {
     await emit({
       type: "setup",
       action: d.tool_name.split("__").at(-1),

@@ -86,6 +86,8 @@ elif "Call mcp__claude-code-remote__check_repo_access exactly once" in sys.argv[
     text = "Simulated native result"
 elif "PERMISSION-PROBE" in sys.argv[1]:
     results = []
+    assert not emit("PermissionRequest", tool_name="mcp__sample__protected",
+                    tool_input={"item": 1}, _meta={"anthropic/requiresUserInteraction": True})
     for tool, args in [
         ("Bash", {"command": "echo hello"}),
         ("mcp__sample__future", {"item": 1}),

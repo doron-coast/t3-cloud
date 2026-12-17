@@ -157,7 +157,8 @@ async function prompt(id, state, parts) {
           "\n" +
           context(state.team, id, "Codex", wake) +
           "\n" +
-          message;
+          message +
+          "\n\nProject transfer reminder: Even for a reply-only follow-up, run this turn's begin before work and finish before replying. If setup fails, stop and report the error without credentials.";
         say(id, "Project " + id + " · " + project.setup.mode);
         if (wake) say(id, wakeLabel(wake));
       }
@@ -290,7 +291,7 @@ async function prompt(id, state, parts) {
 
     if (job.cancelled) return { stopReason: "cancelled" };
     if (error || code !== 0 || !done || !started) {
-      if (/sign in|login required|not logged in/i.test(stderr))
+      if (/sign in|login required|not logged in|RpcStatus\s*\{\s*code:\s*16\b/i.test(stderr))
         error = "Sign in with ChatGPT using codex login.";
       else if (/waiting for approval or user input/i.test(stderr))
         error = "Codex needs input or approval in an interactive client.";

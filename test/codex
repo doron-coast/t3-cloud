@@ -35,6 +35,7 @@ assert "shared guidance" in prompt or "repos/instructions" in prompt
 dir = Path.home() / ("fake-" + id)
 assert "Check repos/ready first" not in prompt
 assert prompt.index("transfer.py begin <<") < prompt.index("Step 2.") < prompt.index("transfer.py finish <<")
+assert "Project transfer reminder:" in prompt.split("transfer.py finish <<")[-1]
 if fresh:
     assert "only AFTER begin succeeds" in prompt
     assert (root / "codex_transfer.py").read_text() in prompt and count > 0
