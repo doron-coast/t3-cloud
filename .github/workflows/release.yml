@@ -1,0 +1,65 @@
+name: Draft signed release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate tag
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GITHUB_REF_NAME" == "v$(node -p "require('./package.json').version")" ]]
+      - name: Test and reproduce release
+        run: |
+          set -euo pipefail
+          python3 -m pip install cryptography playwright
+          npm test
+          for name in guard launch fixture deploy archive workspace coordination install doctor rebind update
+          do
+            python3 "test/$name.py"
+          done
+          file="t3-cloud-${GITHUB_REF_NAME#v}.zip"
+          python3 release.py "$file"
+          python3 release.py repeat.zip
+          cmp "$file" repeat.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-package
+          path: t3-cloud-*.zip
+          if-no-files-found: error
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-package
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: t3-cloud-*.zip
+      - name: Create draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" "t3-cloud-${GITHUB_REF_NAME#v}.zip" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes

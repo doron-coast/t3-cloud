@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+import os,sys,json,subprocess,shutil,uuid
+from pathlib import Path
+args=sys.argv[1:]
+if args[0]=='--cloud':
+    assert os.isatty(1) and os.environ['CCR_FORCE_BUNDLE']=='1'
+    sid='session_'+uuid.uuid4().hex
+    cwd=Path.home()/sid
+    shutil.copytree('.',cwd)
+    if (cwd/"project.json").exists():
+        subprocess.run([sys.executable,"cloud_project.py","setup"],cwd=cwd,check=True)
+    if (cwd/"bootstrap.sh").is_file(): subprocess.run(["bash","bootstrap.sh"],cwd=cwd,env=dict(os.environ,CLAUDE_CODE_REMOTE="true",CLAUDE_PROJECT_DIR=str(cwd)),check=True)
+    print('View: https://claude.ai/code/'+sid+'?from=cli')
+    msg=args[1]
+elif args[0]=='-p':
+    assert args[2]=='--cloud'
+    sid=args[3]
+    cwd=Path.home()/sid
+    assert cwd.exists()
+    print(json.dumps(dict(ok=True,session_id=sid.replace("session_", "cse_", 1))))
+    msg=args[1]
+else:sys.exit(2)
+with (cwd/"test-submissions").open("a") as f: print(json.dumps(msg),file=f)
+os.environ["CLAUDE_CODE_REMOTE_SESSION_ID"]=sid.replace("session_", "cse_", 1)
+if msg=="WRONG-SESSION":
+    os.environ["CLAUDE_CODE_REMOTE_SESSION_ID"]="cse_"+uuid.uuid4().hex
+subprocess.Popen([sys.executable,str(Path(__file__).resolve().parent/'events.py'),msg],cwd=cwd,start_new_session=True,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Local command entry point for T3 Cloud."""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+import subprocess
+
+script = Path(__file__).absolute()
+if script.is_symlink():
+    script = script.parent / script.readlink()
+root = script.parent
+home = Path.home()
+default = home / ".t3-cloud/t3-live-default"
+os.umask(0o077)
+os.environ.setdefault("T3CODE_HOME", str(default))
+
+
+def execute(*args):
+    os.execvp(str(args[0]), [str(arg) for arg in args])
+
+
+def project(ref):
+    folder = Path(ref).expanduser()
+    if folder.is_absolute() or "/" in ref or ref in (".", ".."):
+        return folder.resolve()
+    matches = []
+    for file in (home / ".t3-cloud/projects").glob("*.json"):
+        row = json.loads(file.read_text())
+        if row.get("folder") and Path(row["folder"]).name == ref:
+            matches.append(row["folder"])
+    if len(matches) != 1:
+        sys.exit("Unknown or ambiguous project. Run t3-cloud list and use the full folder path.")
+    return Path(matches[0])
+
+
+def main():
+    if sys.argv[1:2] == ["update"]:
+        execute(sys.executable, root / "update.py", *sys.argv[2:])
+    if sys.argv[1:2] and sys.argv[1] in ("materialize", "publish", "review"):
+        execute(sys.executable, root / "projects.py", *sys.argv[1:])
+    parser = argparse.ArgumentParser(description="Local controls for Claude Cloud and Codex Cloud in T3.")
+    commands = parser.add_subparsers(dest="cmd", required=True)
+    for name, help_text in [
+        ("doctor", "Check local tools and profile settings"),
+        ("start", "Start T3 with the default live profile and bundled workflows"),
+        ("demo", "Launch the isolated local simulator"),
+        ("list", "List registered projects"),
+        ("trust", "Open Claude in the empty launch folder for manual trust setup"),
+        ("rollback", "Switch to the previous installed source after stopping T3"),
+    ]:
+        commands.add_parser(name, help=help_text)
+    commands.add_parser("rebind", help="Preview changed adapter paths").add_argument("--apply", action="store_true")
+    new = commands.add_parser("new", help="Register a project and add it to T3")
+    new.add_argument("folder", help="Empty project path or name under ~/T3")
+    new.add_argument("--offline", action="store_true", help="Skip adding to T3")
+    for name, help_text in [("add", "Add an existing registration to T3"), ("check", "Check local snapshots")]:
+        commands.add_parser(name, help=help_text).add_argument("project")
+    team = commands.add_parser("team", help="Connect initialized threads with native queued messaging")
+    team.add_argument("project")
+    team.add_argument("--limit", type=int, default=10)
+    team.add_argument("--minutes", type=int, default=60)
+    commands.add_parser("update", help="Check or apply a verified bridge release")
+    commands.add_parser("materialize", help="Create disposable Git checkouts for T3 review")
+    commands.add_parser("review", help="Inspect captured changes or staged resolutions")
+    commands.add_parser("publish", help="Publish reviewed changes with explicit digest confirmation")
+    launch = commands.add_parser("launch", help="Request an interactive team in the T3 workflow UI")
+    launch.add_argument("project")
+    launch.add_argument("--key", required=True, help="Unique T3 workflow key, reused on retry")
+    providers = ("claude-cloud", "codex-cloud")
+    launch.add_argument("--lead", choices=providers, default="claude-cloud")
+    launch.add_argument("--worker", choices=providers, action="append", help="Repeat for up to four workers")
+    args = parser.parse_args()
+    cmd = args.cmd
+    if cmd in ("doctor", "rebind", "start") and Path(os.environ["T3CODE_HOME"]) != default:
+        sys.exit("This command uses the default profile. Unset T3CODE_HOME first.")
+    if cmd == "start":
+        subprocess.run([sys.executable, root / "update.py", "--startup"], check=False)
+        os.environ["T3_CLOUD_WORKFLOWS"] = "1"
+        execute("bash", root / "start.sh", "live")
+    if cmd == "demo":
+        execute("bash", root / "start.sh", "demo")
+
+    def run(name, *options):
+        execute(sys.executable, root / (name + ".py"), *options)
+
+    if cmd == "rollback":
+        run("install", "--rollback")
+    if cmd == "doctor":
+        run(cmd)
+    if cmd == "rebind":
+        run(cmd, *(["--apply"] if args.apply else []))
+    if cmd == "trust":
+        run("launch", "--prepare")
+    if cmd == "new":
+        if not args.folder.strip() or args.folder in (".", ".."):
+            sys.exit("Choose an empty folder or a new project name.")
+        folder = Path(args.folder).expanduser()
+        if "/" not in args.folder:
+            folder = home / "T3" / folder
+        run("projects", "wizard", folder.resolve(), *([] if args.offline else ["--add-to-t3"]))
+    if cmd == "list":
+        run("projects", "list")
+    folder = project(args.project)
+    if cmd == "launch":
+        workers = args.worker or ["codex-cloud"]
+        if len(workers)>4 or not args.key.strip():
+            parser.error("Use a nonempty key and one to four workers.")
+        payload = dict(project=str(folder.resolve()), lead=args.lead, workers=workers)
+        execute("t3", "workflow", "start", "cloud-team", "--key", args.key,
+                "--input", json.dumps(payload), "--json")
+    if cmd == "team":
+        run("coordinate", folder, "--native-queue", "--peer-messages",
+            "--limit", args.limit, "--minutes", args.minutes)
+    run("projects", "add-to-t3" if cmd == "add" else "check", folder)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))

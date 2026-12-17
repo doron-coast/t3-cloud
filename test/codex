@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Simulate only model decisions and CLI events. Never execute prompt-supplied code."""
+
+import json
+import os
+import re
+import sys
+import subprocess
+import uuid
+from pathlib import Path
+
+args = sys.argv[1:]
+if args == ["exec", "--help"]:
+    print("--cloud --json --env")
+    sys.exit()
+assert args[:3] == ["exec", "--cloud", "--json"] and args[-1] == "-"
+assert Path.cwd().name == "codex-launch" and Path(".git").is_dir()
+assert not any(p.name != ".git" for p in Path.cwd().iterdir())
+prompt = sys.stdin.read()
+fresh = args[3] != "resume"
+id = str(uuid.uuid4()) if fresh else args[4]
+
+
+def emit(kind, **fields):
+    print(json.dumps(dict(type=kind, **fields)), flush=True)
+
+
+emit("thread.started", thread_id=id)
+emit("turn.started")
+root = Path(__file__).resolve().parents[1]
+token = re.search("<<'T3_ROOM'\n(.*)\nT3_ROOM", prompt)[1]
+url, room, proof, key, count, digest = json.loads(token)
+assert re.fullmatch("http://127.0.0.1:[0-9]+", url)
+assert "shared guidance" in prompt or "repos/instructions" in prompt
+dir = Path.home() / ("fake-" + id)
+assert "Check repos/ready first" not in prompt
+assert prompt.index("transfer.py begin <<") < prompt.index("Step 2.") < prompt.index("transfer.py finish <<")
+if fresh:
+    assert "only AFTER begin succeeds" in prompt
+    assert (root / "codex_transfer.py").read_text() in prompt and count > 0
+    dir.mkdir()
+    manifest = re.search("<<'T3_MANIFEST'\n(.*)\nT3_MANIFEST", prompt)[1]
+    (dir / "project.json").write_text(manifest)
+    helper = (root / "cloud_project.py").read_text()
+    assert helper in prompt
+    (dir / "cloud_project.py").write_text(helper)
+else:
+    assert count == 0
+
+
+def run(action):
+    subprocess.run(
+        [sys.executable, root / "codex_transfer.py", action],
+        input=token,
+        text=True,
+        cwd=dir,
+        check=True,
+    )
+
+
+run("begin")
+assert (dir / "repos/ready").is_file()
+result = dir / "repos/client/result"
+answer = "Codex project ready"
+if "Initialize this project." in prompt and os.environ.get("TEST_READY_NOTE") == "1":
+    answer = "T3_SEND lead Ready for work"
+elif "Team answer received" in prompt and "SAMPLE-RESPONSE" in prompt:
+    answer = "Peer reply received"
+elif peer := re.search(r"ASK-SAMPLE ([0-9a-f-]{36})", prompt):
+    answer = "T3_ASK " + peer[1] + " SAMPLE-QUESTION"
+elif targets := re.findall(r"DELEGATE-SAMPLE ([0-9a-f-]{36})", prompt):
+    answer = "\n".join("T3_SEND " + t + " VERIFY-SAMPLE" + (" EDIT-REVIEW" if "EDIT-REVIEW" in prompt else "") for t in targets)
+elif (
+    "Automatic assignment from the project lead" in prompt and "VERIFY-SAMPLE" in prompt
+):
+    if "EDIT-REVIEW" in prompt:
+        result.write_bytes((dir/"repos/service/input").read_bytes())
+    answer = "T3_SEND lead Worker checked sample"
+elif "Automatic coordinator update" in prompt and "Worker checked sample" in prompt:
+    answer = "Coordinator received sample result" + (" Review delivered" if "Verified combined proposal" in prompt else "")
+elif "IMPORT-BOTH" in prompt:
+    assert result.read_bytes() == (dir / "repos/service/input").read_bytes()
+    assert (dir / "repos/service/response").read_text() == "checked"
+    answer = "Both snapshots loaded"
+elif "WORKSPACE-EDIT" in prompt:
+    result.write_text((dir / "repos/service/input").read_text())
+    answer = "Cross-repo result ready"
+elif "TEAM-PROBE" in prompt:
+    assert "Claude verified contract" in prompt and result.exists()
+    answer = "T3_SEND all Codex verified reply"
+elif "FAKE-LEAK" in prompt:
+    answer = token
+if "NO-RETURN" not in prompt:
+    run("finish")
+emit(
+    "item.completed", item=dict(type="agent_message", phase="final_answer", text=answer)
+)
+emit("turn.completed")
