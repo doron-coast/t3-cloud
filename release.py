@@ -26,6 +26,7 @@ LICENSE
 PROJECTS.md
 README.md
 bridge.mjs
+provider-auth.mjs
 check-relay.mjs
 claude.mjs
 cloud_project.py

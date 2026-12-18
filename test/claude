@@ -2,6 +2,15 @@
 import os,sys,json,subprocess,shutil,uuid
 from pathlib import Path
 args=sys.argv[1:]
+signed = os.path.expanduser("~/.claude-signed")
+if args == ['auth', 'login', '--claudeai']:
+    assert sys.stdin.isatty() and sys.stdout.isatty()
+    open(signed, "x").close()
+    sys.exit(0)
+if args == ['auth', 'status', '--json']:
+    ok = not os.path.exists(os.path.expanduser("~/.auth-test")) or os.path.exists(signed)
+    print(json.dumps(dict(loggedIn=ok, authMethod="claude.ai")))
+    sys.exit(0 if ok else 1)
 if args[0]=='--cloud':
     assert os.isatty(1) and os.environ['CCR_FORCE_BUNDLE']=='1'
     sid='session_'+uuid.uuid4().hex

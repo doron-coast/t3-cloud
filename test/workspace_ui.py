@@ -192,12 +192,33 @@ def run(browser, url, home):
         print("Project picker and review passed", flush=True)
 
 
+def auth_probe(browser, url, home):
+    page = browser.new_page()
+    page.set_default_timeout(18000)
+    page.goto(url)
+    page.get_by_text("Start", exact=True).last.click()
+    page.wait_for_url(re.compile(r"^(?!.*?/pair).*"))
+    page.goto(url.split("/pair")[0] + "/settings/providers")
+    for name, label in [("codex", "Codex Cloud (live)"), ("claude", "Claude Cloud")]:
+        marker = home / ("." + name + "-signed")
+        page.get_by_role("button", name="Select " + label, exact=True).click()
+        login = page.get_by_role("button", name="Sign in", exact=True)
+        login.wait_for()
+        assert not marker.exists()
+        login.click()
+        page.get_by_text("Signed in.", exact=True).first.wait_for()
+        assert marker.exists()
+        print(name, "signed in via stock T3 terminal", flush=True)
+
+
 def main():
     workflow = os.environ.get("TEST_WORKFLOW") == "1" or bool(os.environ.get("TEST_PENDING") or os.environ.get("TEST_TEAM"))
     t3 = shutil.which("t3")
     assert t3 and shutil.which("chromium")
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
+        if os.environ.get("TEST_AUTH"):
+            (home / ".auth-test").touch()
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
@@ -205,7 +226,7 @@ def main():
             ("claude", "test/claude"),
             (
                 "codex",
-                "test/codex" if workflow or os.environ.get("TEST_CODEX") else "simulator.mjs",
+                "test/codex" if workflow or os.environ.get("TEST_AUTH") or os.environ.get("TEST_CODEX") else "simulator.mjs",
             ),
         ]:
             (home / name).symlink_to(root / src)
@@ -306,7 +327,7 @@ def main():
                     browser = pw.chromium.launch(
                         executable_path=shutil.which("chromium")
                     )
-                    run(browser, url, home)
+                    (auth_probe if os.environ.get("TEST_AUTH") else run)(browser, url, home)
                     browser.close()
         finally:
             for child in reversed(processes):

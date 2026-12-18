@@ -10,6 +10,15 @@ import uuid
 from pathlib import Path
 
 args = sys.argv[1:]
+signed = os.path.expanduser("~/.codex-signed")
+if args == ['login']:
+    assert sys.stdin.isatty() and sys.stdout.isatty()
+    open(signed, "x").close()
+    sys.exit(0)
+if args == ['login', 'status']:
+    ok = not os.path.exists(os.path.expanduser("~/.auth-test")) or os.path.exists(signed)
+    print("Logged in using ChatGPT" if ok else "Not logged in", file=sys.stderr)
+    sys.exit(0 if ok else 1)
 if args == ["exec", "--help"]:
     print("--cloud --json --env")
     sys.exit()

@@ -1,3 +1,4 @@
+import { providerAuth } from "./provider-auth.mjs";
 import { roomProof } from "./room-proof.mjs";
 import {
   importArgs,
@@ -29,6 +30,7 @@ import { createInterface } from "node:readline";
 import { random, post, pause, seal, open } from "./relay.mjs";
 import { existsSync, mkdirSync, writeFileSync, renameSync } from "node:fs";
 const cli = process.argv[2];
+const auth = providerAuth("claude", cli, process.argv[3] === "--t3-login");
 const root = join(homedir(), ".t3-cloud");
 const store = join(root, "sessions");
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -786,9 +788,10 @@ async function dispatch(method, p) {
         protocolVersion: 1,
         agentInfo: { name: "claude-cloud-acp", version: "0.1.0" },
         agentCapabilities: { sessionCapabilities: { resume: {} } },
-        authMethods: [],
+        authMethods: auth.methods(p),
       };
     case "session/new": {
+      auth.check(fail);
       const sessionId = randomUUID();
       sessions.set(sessionId, {
         cwd: realpathSync(p.cwd),

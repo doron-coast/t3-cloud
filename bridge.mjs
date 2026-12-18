@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // ACP v1 over stdio. Only the official CLI knows how to authenticate.
+import { providerAuth } from "./provider-auth.mjs";
+import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
 import { prepare } from "./codex-project.mjs";
 import { context, command, deliver, takeWake, wakeLabel } from "./team.mjs";
@@ -20,6 +22,7 @@ const { values: opts } = parseArgs({
   options: {
     codex: { type: "string", default: "codex" },
     env: { type: "string" },
+    "t3-login": { type: "boolean" },
     check: { type: "boolean" },
     version: { type: "boolean" },
   },
@@ -32,6 +35,7 @@ if (opts.codex !== "codex" && !isAbsolute(opts.codex))
   throw Error("Use an absolute path for --codex");
 if (opts.env !== undefined && !/^[a-zA-Z0-9_.][a-zA-Z0-9_.:-]*$/.test(opts.env))
   throw Error("Invalid environment ID");
+const auth = providerAuth("codex", opts.codex, opts["t3-login"]);
 const home = homedir();
 const store = join(home, ".codex-cloud-acp");
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -348,9 +352,10 @@ async function dispatch(method, p) {
         protocolVersion: 1,
         agentInfo: { name: "codex-cloud-acp", version: "0.1.0" },
         agentCapabilities: { sessionCapabilities: { resume: {} } },
-        authMethods: [],
+        authMethods: opts.codex === fileURLToPath(new URL("./simulator.mjs", import.meta.url)) ? [] : auth.methods(p),
       };
     case "session/new": {
+      auth.check(fail);
       const sessionId = randomUUID();
       sessions.set(sessionId, {
         cwd: realpathSync(p.cwd),

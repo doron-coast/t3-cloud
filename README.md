@@ -6,7 +6,7 @@ This open-source prototype uses your own provider subscriptions, local CLI sign-
 
 ## Run on macOS
 
-Install Node.js 22.13+ with npm, Git, Python 3.11+, and the official Claude Code and Codex CLIs with cloud support. Sign in through their normal subscription flows. Use an Anthropic-hosted environment and turn off any local computer access for Codex Cloud. Confirm your plans and usage settings before starting.
+Install Node.js 22.13+ with npm, Git, Python 3.11+, and the official Claude Code and Codex CLIs with cloud support. You can sign in after opening T3. Use an Anthropic-hosted environment and turn off any local computer access for Codex Cloud. Confirm your plans and usage settings before starting.
 
 Install the stock `t3` CLI for project and workflow commands. We tested T3 Code 0.1.16 on Linux. The launcher can use npx for the server alone. Stop older T3 Cloud servers and dispatchers first. Extract the trusted release, then run these commands in its folder.
 
@@ -19,6 +19,10 @@ This installs the bridge, checks prerequisites, offers the Claude folder trust s
 For installation only, omit `--start`. Run `~/.local/bin/t3-cloud doctor` for offline checks and `~/.local/bin/t3-cloud relay check` to verify an existing relay. No shell configuration is changed. In each terminal where `t3-cloud` is missing, run `export PATH="$HOME/.local/bin:$PATH"` or use its full path.
 
 **Moving from a Downloads installation** — if the doctor flags stale adapter paths, stop the server and preview `t3-cloud rebind`. Verify the old and new paths, then run `t3-cloud rebind --apply` and repeat the doctor check. This only updates recognized default live profiles and saves the original settings in a private adjacent backup. Custom profiles require manual review. Keep the previous installation until the new one works.
+
+In stock T3 Code 0.1.16, open **Settings → Providers**, select **Codex Cloud** or **Claude Cloud**, and choose **Sign in** if prompted. T3 opens the official CLI in its embedded terminal on the machine hosting T3. Complete authorization in your browser and return to T3. Repeat for the other provider. Use a trusted local T3 instance. Anyone with terminal access could see the sign-in flow. Never paste login URLs, codes or tokens into a chat.
+
+Existing subscriptions use the host CLI’s saved login. Refresh provider status after changing accounts. A local sign-in check does not verify cloud access, subscription limits, folder trust or connector approvals. If the button is unavailable, run `codex login` or `claude auth login --claudeai` on the host and refresh.
 
 For subsequent launches, run `~/.local/bin/t3-cloud start`.
 
