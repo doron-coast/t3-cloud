@@ -4,7 +4,32 @@ Use one T3 Code project to work with Claude Cloud and Codex Cloud across multipl
 
 This open-source prototype uses your own provider subscriptions, local CLI sign-ins and a personal Cloudflare Worker and D1 database. Live tests consume provider usage. Use trusted synthetic data and keep the T3 profile private. Some connector approvals still require Claude. Local commands and configuration are part of the trust boundary.
 
-## Run on macOS
+## Use your existing T3 profile
+
+This preview runs the adapters and team routing under stock T3. Your Mac still runs T3 and the official CLIs. Cloud sessions run the coding tasks. The relay carries messages and project data. Keep the T3 server running during an exchange. Closing a window may leave the server running.
+
+With a working relay and trusted Claude launch folder, quit T3 including its background server. Use the same account, Node.js 22.13+, Python 3.11+, Git and installed `t3`, `claude` and `codex` commands. From this source directory run once:
+
+```bash
+python3 install.py
+~/.local/bin/t3-cloud desktop install
+```
+
+The default profile is `~/.t3`. If your T3 server uses another profile, set `T3CODE_HOME` to its absolute path for every desktop command. The installer backs up existing settings locally, adds both cloud providers and enables Workflows. It leaves built-in providers and other settings alone. If workflows are disabled and the directory already contains files, review them before enabling Workflows in T3. Keep the profile and its backups private.
+
+Open T3 normally. Choose **Claude Cloud** or **Codex Cloud** in the provider picker. Use **Settings → Providers** for sign-in. You can close the setup terminal. Skip the isolated launcher below.
+
+For a new multi-repo project, run `~/.local/bin/t3-cloud desktop new Example` once with T3 open. Enter trusted checkouts and enable Codex snapshot transfer for a mixed team. For an existing registered project, open its registered folder in T3. Registration and team state are shared across profiles, so avoid running two profiles against the same project. Chat history stays in the original T3 profile.
+
+1. Send `TEAM START` in a cloud thread of a fresh team project. Choose **Start** in T3 Workflows for a Claude lead and a Codex worker. You can message either thread directly.
+2. Optionally send `TEAM ROUTE` and choose **Enable** in Workflows within ten minutes. This allows cross-provider assignments, reports and peer questions for the interactive team. It uses subscription quota for up to ten automatic turns over one hour. Only new notes are eligible.
+3. Check `TEAM BOARD` in the lead thread. Send `TEAM STOP` or cancel the routing workflow to end new dispatches. Allow a few seconds for cancellation. Already submitted turns may finish. Restart routing explicitly after shutdown.
+
+Quit T3 before running `~/.local/bin/t3-cloud desktop remove`. This removes managed providers and workflows and retains project data, chats and the relay. Rerun desktop install after changing CLI paths or updating the bridge.
+
+Tested with stock T3 0.1.16 on Linux using a temporary profile and simulated cloud providers. To repeat the integration test with the test prerequisites installed, run `TEST_DESKTOP=1 TEST_TEAM=1 python3 test/workspace_ui.py`. The macOS app still needs verification.
+
+## Run on macOS with an isolated profile
 
 Install Node.js 22.13+ with npm, Git, Python 3.11+, and the official Claude Code and Codex CLIs with cloud support. You can sign in after opening T3. Use an Anthropic-hosted environment and turn off any local computer access for Codex Cloud. Confirm your plans and usage settings before starting.
 

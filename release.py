@@ -26,6 +26,9 @@ LICENSE
 PROJECTS.md
 README.md
 bridge.mjs
+desktop.py
+desktop-entry.mjs
+routing.template
 provider-auth.mjs
 check-relay.mjs
 claude.mjs
@@ -80,6 +83,7 @@ test/ui.py
 test/workspace.py
 test/workspace_ui.py
 test/workflow.py
+test/desktop_test.py
 workflows/cloud-pair.mjs
 workflows/cloud-delivery.mjs
 worker.mjs

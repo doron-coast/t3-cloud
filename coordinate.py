@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -105,6 +106,30 @@ class Router:
         self.outstanding = set()
         self.questions = set()
 
+    managed = None
+    next_check = 0
+
+    def running(self, force=False):
+        if not self.managed:
+            return True
+        if (self.board / (self.managed + ".stop")).exists() or select.select([sys.stdin], [], [], 0)[0]:
+            return False
+        if not force and time.monotonic() < self.next_check:
+            return True
+        result = subprocess.run(
+            [*self.cli, "workflow", "show", self.managed_run, "--json"],
+            cwd=ROOT, env=dict(os.environ, T3CODE_HOME=str(self.base)),
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15,
+        )
+        if result.returncode:
+            return False
+        run = json.loads(result.stdout)["run"]
+        if (run["runId"] != self.managed_run or run["workflow"] != "cloud-routing"
+                or run["status"] != "running"):
+            return False
+        self.next_check = time.monotonic() + 5
+        return not select.select([sys.stdin], [], [], 0)[0] and not (self.board / (self.managed + ".stop")).exists()
+
     def call(self, action, *args, timeout=25):
         cmd = [
             *self.cli,
@@ -143,6 +168,8 @@ class Router:
                 raise RuntimeError("Check T3 Workflows and cloud-delivery. Inspect before retrying.")
             return json.loads(result.stdout)["run"]
 
+        if not self.running(force=True):
+            raise RuntimeError("Routing stopped.")
         payload = dict(threadId=thread, kind=kind, ticket=key, team=self.team)
         run = workflow("start", "cloud-delivery", "--key", key, "--input", json.dumps(payload))
         deadline = time.monotonic() + 900
@@ -183,6 +210,8 @@ class Router:
                 interactive = {row["threadId"]: row for row in read(roster)}
         for item in self.call("list", "--project", str(self.folder)):
             native = item["threadId"].startswith("workflow:")
+            if self.managed and not native:
+                continue
             if native and item["threadId"] not in interactive:
                 continue
             if item.get("providerInstanceId") not in PROVIDERS or item.get("settled"):
@@ -565,6 +594,8 @@ class Router:
             raise ValueError(
                 "Use TEAM LEAD in a project thread and initialize another thread first."
             )
+        if not self.running(force=True):
+            return
         seen = set(self.board.glob("*.note"))
         if recover:
             self.restore(seen)
@@ -574,12 +605,12 @@ class Router:
         save(
             self.board / "active",
             dict(
-                members=list(self.members), peers=self.peers,
+                members=list(self.members), peers=self.peers, managed=self.managed,
                 expires=int((time.time() + minutes * 60) * 1000),
             ),
         )
         print("Ready for new assignments. Automatic turn limit", limit, flush=True)
-        while limit > 0 and time.monotonic() < end:
+        while limit > 0 and time.monotonic() < end and self.running():
             if (
                 read(self.board / "lead") != self.lead
                 or read(self.reg).get("team") != self.team
@@ -613,6 +644,7 @@ class Router:
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--managed", help=argparse.SUPPRESS)
     parser.add_argument("--native-queue", action="store_true",
                         help="Deliver tickets through the cloud-delivery T3 workflow.")
     parser.add_argument("--check-peer", action="store_true",
@@ -689,6 +721,18 @@ def main():
             raise RuntimeError("Cannot add sample. Check the running T3 profile.")
     with (router.board / "dispatch.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args.managed:
+            router.managed = str(uuid.UUID(args.managed))
+            receipt = router.board / (router.managed + ".routing")
+            request = read(receipt)
+            if (request["team"] != router.team or request["project"] != str(router.folder) or request["expires"] < time.time()*1000
+                    or not args.native_queue or args.start or args.recover or args.add_worker
+                    or args.review_with or args.minutes > 60 or args.limit > 10):
+                parser.error("Invalid desktop routing request")
+            receipt.unlink()
+            router.managed_run = request["run"]
+            if not router.running(force=True):
+                raise RuntimeError("Inactive T3 workflow")
         if args.start:
             router.start(args.start, args.worker)
         else:
@@ -702,6 +746,8 @@ def main():
                 router.listen(args.limit, args.minutes, args.recover)
         finally:
             (router.board / "active").unlink(missing_ok=True)
+            if router.managed:
+                (router.board / (router.managed + ".stop")).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

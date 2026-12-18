@@ -1,0 +1,33 @@
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { homedir } from "node:os";
+
+T3.workflow("cloud-routing", {
+  version: 1, resumeAfter: [],
+  payload: Schema.Struct({project: Schema.String, team: Schema.String, nonce: Schema.String}),
+}, input => Effect.gen(function* () {
+  const safe = /^[a-f0-9-]{36}$/;
+  if (!safe.test(input.team) || !safe.test(input.nonce)) throw Error("Invalid team request");
+  const decision = yield* T3.ask("routing", {
+    title: "Allow messages and project context to cross providers in " + input.project +
+      "? Up to 10 automatic turns over 60 minutes. Uses subscription quota. Send TEAM STOP to stop new deliveries.",
+    choices: ["Stop", "Enable"],
+  });
+  if (!Option.isSome(decision) || decision.value.choice !== "Enable") return "Stopped";
+  return yield* T3.step("Deliver team messages", {returns: Schema.String},
+    Effect.promise(signal => new Promise((resolve, reject) => {
+      const file = join(homedir(), ".t3-cloud", "teams", input.team, input.nonce + ".routing");
+      const request = JSON.parse(readFileSync(file, "utf8"));
+      if (request.team !== input.team || request.project !== input.project || !(request.expires > Date.now()))
+        throw Error("Expired team request");
+      const child = spawn(host.tools.python3, [join(host.root,"coordinate.py"), input.project,
+        "--native-queue", "--peer-messages", "--managed", input.nonce, "--base-dir", host.base],
+        { cwd: host.root, stdio: ["pipe","ignore","ignore"], env: {...process.env,
+          PATH:[...Object.values(host.tools).map(dirname),process.env.PATH].join(":")} });
+      signal.addEventListener("abort", () => child.stdin.end(), {once:true});
+      child.on("error", reject);
+      child.on("close", code => code === 0 ? resolve("Routing stopped") :
+        reject(Error("Routing unavailable. Check TEAM BOARD, the active team and any pending deliveries.")));
+    })));
+}));

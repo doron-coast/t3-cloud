@@ -4,7 +4,7 @@ import { providerAuth } from "./provider-auth.mjs";
 import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
 import { prepare } from "./codex-project.mjs";
-import { context, command, deliver, takeWake, wakeLabel } from "./team.mjs";
+import { desktopCommand, context, command, deliver, takeWake, wakeLabel } from "./team.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 import { homedir } from "node:os";
@@ -139,7 +139,7 @@ async function prompt(id, state, parts) {
     fail(
       "Previous launch has no confirmed ID. Check Codex before starting another thread.",
     );
-  const local = command(state.team, id, message);
+  const local = desktopCommand(state.cwd, message) || command(state.team, id, message);
   if (local) {
     say(id, local);
     return { stopReason: "end_turn" };

@@ -50,6 +50,37 @@ with tempfile.TemporaryDirectory(prefix="cloud install ") as directory:
     assert "No relay" in run(sys.executable, installer, "--start", ok=False)
     assert "No deployment" in run(cmd, "relay", "check", ok=False)
     assert not (home / ".t3-cloud/relay.json").exists()
+    assert "Configure the relay" in run(cmd, "desktop", "install", ok=False)
+    relay = home / ".t3-cloud/relay.json"
+    relay.parent.mkdir(exist_ok=True)
+    relay.write_text("{}")
+    settings = home / ".t3/userdata/settings.json"
+    settings.parent.mkdir(parents=True)
+    existing = {"providerInstances": {"local": {"enabled": True}}, "workflowsEnabled": False}
+    settings.write_text(json.dumps(existing))
+    runtime = settings.parent / "server-runtime.json"
+    runtime.touch()
+    assert "Quit T3" in run(cmd, "desktop", "install", ok=False)
+    runtime.unlink()
+    for _ in range(2):
+        run(cmd, "desktop", "install")
+        config = json.loads(settings.read_text())
+        assert set(config["providerInstances"]) == {"local", "claude-cloud", "codex-cloud"}
+        assert config["workflowsEnabled"]
+    assert len(list((home / ".t3").glob("settings-before-cloud-*"))) == 1
+    workflow = home / ".t3/workflows/cloud-routing.mjs"
+    original = workflow.read_text()
+    workflow.write_text("custom")
+    assert "Review changed" in run(cmd, "desktop", "remove", ok=False)
+    workflow.write_text(original)
+    config["theme"] = "dark"
+    settings.write_text(json.dumps(config))
+    run(cmd, "desktop", "remove")
+    assert json.loads(settings.read_text()) == dict(existing, theme="dark")
+    assert not workflow.exists()
+    settings.write_text(json.dumps(config))
+    assert "conflict" in run(cmd, "desktop", "install", ok=False)
+    relay.unlink()
     repo = home / "input repo"
     run("git", "init", "-q", "-b", "main", repo)
     (repo / "notes").write_text("Hello")

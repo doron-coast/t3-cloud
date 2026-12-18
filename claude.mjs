@@ -1,6 +1,7 @@
 import { providerAuth } from "./provider-auth.mjs";
 import { roomProof } from "./room-proof.mjs";
 import {
+  desktopCommand,
   importArgs,
   context,
   command,
@@ -169,7 +170,7 @@ async function prompt(id, s, parts) {
   const wake = takeWake(s.team, id, text, fail);
   if (wake && s.pending)
     fail("Claude turn still pending. Check the team board.");
-  const local = !s.pending && command(s.team, id, text);
+  const local = !s.pending && (desktopCommand(s.cwd, text) || command(s.team, id, text));
   if (local) {
     say(id, local);
     return { stopReason: "end_turn" };

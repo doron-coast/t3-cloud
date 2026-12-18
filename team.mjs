@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 function board(team) {
   if (!/^[a-f0-9-]{36}$/.test(team)) throw Error("Invalid team");
@@ -630,4 +630,37 @@ export function takeWake(team, id, text, fail) {
   } catch {
     fail("Expired or mismatched project delivery. No provider dispatched.");
   }
+}
+
+export function desktopCommand(folder, text) {
+  const action = stripToolPrefix(requestText(text));
+  if (!["TEAM START", "TEAM ROUTE", "TEAM STOP"].includes(action)) return;
+  const cli = process.env.T3_CLOUD_DESKTOP;
+  if (!cli) return "Use the desktop integration for this command.";
+  try {
+    const digest = createHash("sha256").update(folder).digest("hex");
+    const config = JSON.parse(readFileSync(join(homedir(), ".t3-cloud", "projects", digest + ".json"), "utf8"));
+    if (config.folder !== folder || !config.team) throw Error();
+    const dir = board(config.team);
+    if (action === "TEAM STOP") {
+      if (!existsSync(join(dir,"active"))) return "No desktop routing active.";
+      const active = JSON.parse(readFileSync(join(dir,"active"),"utf8"));
+      if (!/^[a-f0-9-]{36}$/.test(active.managed)) return "No desktop routing active.";
+      put(dir, active.managed + ".stop", true);
+      return "Stop requested. Check TEAM BOARD. Already sent turns may finish.";
+    }
+    const launch = action === "TEAM START";
+    if (!launch && !existsSync(join(dir, "lead"))) return "Start the team first with TEAM START.";
+    const nonce = randomUUID();
+    const payload = launch ? {project:folder, lead:"claude-cloud", workers:["codex-cloud"]} :
+      {project:folder,team:config.team,nonce};
+    const result = spawnSync(cli, ["workflow","start",launch ? "cloud-team" : "cloud-routing",
+      "--key", launch ? "team-" + config.team : nonce,"--input",JSON.stringify(payload),"--json"],
+      {cwd:homedir(),encoding:"utf8",timeout:20000});
+    if (result.status !== 0) return "Open T3 Workflows to check the request. No retry was sent.";
+    const run = JSON.parse(result.stdout).run;
+    if (!launch) put(dir, nonce + ".routing", {run:run.runId, team:config.team, project:folder, expires:Date.now()+600000});
+    return "Check " + run.workflow + " in T3 Workflows. Run " + run.runId + ". " + (launch ?
+      "After setup, send TEAM ROUTE to request automatic delivery." : "Choose Enable or Stop within 10 minutes.");
+  } catch { return "Check the registered team project and T3 Workflows."; }
 }

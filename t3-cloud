@@ -14,6 +14,7 @@ root = script.parent
 home = Path.home()
 default = home / ".t3-cloud/t3-live-default"
 os.umask(0o077)
+configured_home = os.getenv("T3CODE_HOME")
 os.environ.setdefault("T3CODE_HOME", str(default))
 
 
@@ -36,6 +37,12 @@ def project(ref):
 
 
 def main():
+    if sys.argv[1:2] == ["desktop"]:
+        os.environ["T3CODE_HOME"] = configured_home or str(home / ".t3")
+        if sys.argv[2:3] == ["new"]:
+            del sys.argv[1]
+        else:
+            execute(sys.executable, root / "desktop.py", *sys.argv[2:])
     if sys.argv[1:2] == ["update"]:
         execute(sys.executable, root / "update.py", *sys.argv[2:])
     if sys.argv[1:2] and sys.argv[1] in ("materialize", "publish", "review", "worktree", "approve"):
@@ -51,6 +58,7 @@ def main():
         ("rollback", "Switch to the previous installed source after stopping T3"),
     ]:
         commands.add_parser(name, help=help_text)
+    commands.add_parser("desktop", help="Integrate with stock T3 using install, new or remove")
     commands.add_parser("rebind", help="Preview changed adapter paths").add_argument("--apply", action="store_true")
     new = commands.add_parser("new", help="Register a project and add it to T3")
     new.add_argument("folder", help="Empty project path or name under ~/T3")

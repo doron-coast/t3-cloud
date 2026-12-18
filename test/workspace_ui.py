@@ -299,12 +299,18 @@ def main():
                     install = ["python3", app / "install.py"]
                     subprocess.run(install, env=env, cwd=home, check=True)
                     args = [home / ".local/bin/t3-cloud", "start"]
+                if os.environ.get("TEST_DESKTOP"):
+                    subprocess.run(["python3","t3-cloud","desktop","install"],env=env,cwd=root,check=True)
+                    args = ["t3","--host","127.0.0.1","--port",str(port)]
                 server = start([*install, "--start"] if installed and os.environ.get("TEST_TEAM") else args)
                 url = until(
                     r"(?<=pairingUrl: )http://127\.0\.0\.1:" + str(port) + r"/\S+"
                 )
                 if installed:
                     subprocess.run([args[0], "doctor"], env=env, cwd=home, check=True)
+                if os.environ.get("TEST_DESKTOP"):
+                    from desktop_test import exercise
+                    return exercise(home, env, root, server)
                 if workflow:
                     from workflow import exercise
 
@@ -333,7 +339,7 @@ def main():
             for child in reversed(processes):
                 if child.poll() is None:
                     os.killpg(child.pid, signal.SIGTERM)
-                    child.wait(timeout=8)
+                    child.wait(timeout=30)
 
 
 if __name__ == "__main__":
