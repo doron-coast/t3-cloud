@@ -1,4 +1,4 @@
-# Multi-repository Projects and team notes · v0.16.0
+# Multi-repository Projects and team notes · v0.17.0
 
 ## Installed commands
 

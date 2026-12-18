@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix="cloud install ") as directory:
     assert "research" in run(cmd, "check", "Example")
     assert json.loads(run(cmd,"launch","Example","--key","example-1")) == {
         "project":str(home/"T3/Example"),"lead":"claude-cloud","workers":["codex-cloud"]}
-    for action in ("review","publish","update","materialize","worktree"):
+    for action in ("approve","review","publish","update","materialize","worktree"):
         assert "usage:" in run(cmd,action,"--help")
     run(cmd, "add", "Example")
     assert (home / "added").read_text().strip() == str(home / "T3/Example")
@@ -87,3 +87,6 @@ with tempfile.TemporaryDirectory(prefix="cloud install ") as directory:
     run(cmd, "rollback")
     assert current.resolve() == first and run(cmd, "list") == previous_list
     print("Clean install, name resolution, offline registration, update and rollback passed")
+
+    assert json.loads(run(cmd,"launch","Mixed")) == json.loads(connected.splitlines()[-1])
+    assert "--recover" in run(cmd, "team", "--help")

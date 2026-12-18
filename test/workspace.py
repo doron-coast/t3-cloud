@@ -146,7 +146,7 @@ test ! -f "$HOME/offline"
             )[1]
 
         log = prompt("Plan changes")
-        assert "projects.py approve" in log, log
+        assert "t3-cloud approve" in log, log
         cloud = next(home.glob("session_*"))
         client = cloud / "repos/client"
         assert (

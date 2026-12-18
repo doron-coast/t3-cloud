@@ -96,4 +96,9 @@ if "NO-RETURN" not in prompt:
 emit(
     "item.completed", item=dict(type="agent_message", phase="final_answer", text=answer)
 )
+if "TERMINAL-FAIL" in prompt:
+    emit("turn.failed")
+    sys.exit(1)
+if "DROP-STREAM" in prompt:
+    sys.exit(1)
 emit("turn.completed")

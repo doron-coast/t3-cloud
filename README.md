@@ -46,7 +46,13 @@ Enter each trusted checkout as `alias=path`, then press Return on a blank line. 
 
 Omit `--launch` to register without a team request. Use `--offline` to defer adding the folder to T3, then `t3-cloud add Example`. A short name creates a folder under `~/T3`. Use the full folder path for duplicate names. Inspect registrations with `t3-cloud list` and `t3-cloud check Example`. To recover a launch, reuse the printed key. [Choose other providers and workers](WORKFLOWS.md).
 
+For an existing team project, `t3-cloud launch Example` reuses the project’s workflow key. Check the proposed roster in T3. For plan mode, review the plan and run `t3-cloud approve RUN_ID` only for the thread you want to enable. Research threads cannot be approved. Both modes restrict returned changes and do not provide filesystem isolation.
+
 For an initialized team with a lead and at least one worker, `t3-cloud team Example` starts native queued peer delivery with a default budget of ten automatic turns in sixty minutes. It can spend provider usage. Change the limits with `--limit` and `--minutes`. Stop with Ctrl-C. Use `TEAM CHANGES` in a thread to see its file summary or `t3-cloud review RUN_ID --stat` in Terminal.
+
+After a dispatcher restart, `t3-cloud team Example --recover` also collects pending reports from confirmed assignments within the past hour. This can start paid follow-up turns. Unconfirmed sends stay on the board for inspection.
+
+**Codex disconnects** — For project threads, the bridge can recover a lost completion event when the CLI already supplied a final answer and the same turn’s encrypted return verifies. It retries only relay reads. If confirmation is missing, inspect the remote thread before continuing. The bridge blocks resubmitting the same unconfirmed prompt in the same session, including after restart. A new thread, a changed prompt or a separate T3 workflow attempt can still duplicate work.
 
 **Updates** — stop T3 and the dispatcher, then run `python3 install.py` from the new release and repeat the doctor check. `t3-cloud rollback` swaps the current and previous installed code versions. It does not revert profile data, agent changes or remote resources. The upgrade test used stock T3 and simulated providers with a pending review and a documentation-only package change. Resume compatibility depends on the actual workflow changes.
 

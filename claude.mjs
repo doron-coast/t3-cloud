@@ -734,7 +734,7 @@ async function prompt(id, s, parts) {
                   id,
                   result +
                     (command
-                      ? " · `python3 projects.py " + command + " " + id + "`" +
+                      ? (command === "approve" ? " · `t3-cloud approve " : " · `python3 projects.py review ") + id + "`" +
                         (command === "review" ? " · Open linked branches in T3 with `t3-cloud worktree " + id + "`" : "")
                       : ""),
                 );

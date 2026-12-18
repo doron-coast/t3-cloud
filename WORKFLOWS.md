@@ -10,7 +10,7 @@ For a fresh project, run `t3-cloud new Example --launch`, enable Codex transfer 
 
 Use a newly registered team project already added to T3. Keep `t3-cloud start` running and enable Workflows in T3 settings. Use synthetic repositories first. If you use a custom workflow directory, install all bundled workflow files together. The example below uses stock T3 Code 0.1.16 on PATH and the default live profile.
 
-From a second terminal, use `t3-cloud launch Example --key example-team-01`. Choose a lead with `--lead` and repeat `--worker` to customize the roster. The equivalent direct T3 command follows. Start the workflow with a unique key. Replace the example path with the project's canonical absolute folder. Reuse the same key and input to look up the same run after a lost response.
+From a second terminal, use `t3-cloud launch Example` (or supply an explicit key with `--key example-team-01`). Choose a lead with `--lead` and repeat `--worker` to customize the roster. The equivalent direct T3 command follows. Start the workflow with a unique key. Replace the example path with the project's canonical absolute folder. Reuse the same key and input to look up the same run after a lost response.
 
 ```bash
 export T3CODE_HOME="$HOME/.t3-cloud/t3-live-default"

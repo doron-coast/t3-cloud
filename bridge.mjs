@@ -3,7 +3,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { prepare } from "./codex-project.mjs";
 import { context, command, deliver, takeWake, wakeLabel } from "./team.mjs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 import { homedir } from "node:os";
 import { join, isAbsolute } from "node:path";
@@ -140,6 +140,9 @@ async function prompt(id, state, parts) {
     say(id, local);
     return { stopReason: "end_turn" };
   }
+  const digest = createHash("sha256").update(message).digest("hex");
+  if (state.unconfirmed === digest)
+    fail("This prompt previously lost confirmation. Check Codex Cloud before sending a new instruction. Nothing resent.");
   const wake = takeWake(state.team, id, message, fail);
   check();
   const job = { child: null, cancelled: false };
@@ -198,10 +201,9 @@ async function prompt(id, state, parts) {
           : []),
       "-",
     ];
-    if (!original) {
-      state.pending = true;
-      save(id, state);
-    }
+    if (!original) state.pending = true;
+    state.unconfirmed = digest;
+    save(id, state);
     const child = spawn(opts.codex, args, {
       cwd,
       env,
@@ -265,6 +267,8 @@ async function prompt(id, state, parts) {
               6000,
             );
         } else if (ev.type === "item.started" || ev.type === "item.completed") {
+          // A subsequent tool call means the earlier text was not terminal.
+          if (ev.type === "item.started") final = "";
           reportTool(id, tools, item, ev.type === "item.completed");
         } else if (ev.type === "turn.completed") {
           done = true;
@@ -290,7 +294,11 @@ async function prompt(id, state, parts) {
     const code = await closed;
 
     if (job.cancelled) return { stopReason: "cancelled" };
-    if (error || code !== 0 || !done || !started) {
+    // Recover only a lost terminal event. Never retry a provider invocation.
+    const interrupted = code !== 0 || !done;
+    const recover = interrupted && project && started && final.trim() && !error &&
+      !/waiting for approval or user input|active turn|RpcStatus.*code:\s*16\b/i.test(stderr);
+    if (!recover && (error || interrupted || !started)) {
       if (/sign in|login required|not logged in|RpcStatus\s*\{\s*code:\s*16\b/i.test(stderr))
         error = "Sign in with ChatGPT using codex login.";
       else if (/waiting for approval or user input/i.test(stderr))
@@ -311,16 +319,22 @@ async function prompt(id, state, parts) {
     if (project) {
       let status;
       try {
-        status = await project.finish();
+        status = await project.finish(() => job.cancelled);
       } catch {
+        if (job.cancelled) return { stopReason: "cancelled" };
+        if (recover) fail("Stream lost and project return unconfirmed. Nothing resent. " + hint());
         fail(
           "Codex finished without a verified project return. Check setup, relay access and capture in Codex. No review available.",
         );
       }
+      if (job.cancelled) return { stopReason: "cancelled" };
+      if (recover) say(id, "Stream interrupted. Recovered the final response and verified project return without resending.");
       say(id, status);
       const sent = deliver(state.team, id, final, wake);
       if (sent) say(id, sent);
     }
+    delete state.unconfirmed;
+    save(id, state);
     return { stopReason: "end_turn" };
   } finally {
     jobs.delete(id);

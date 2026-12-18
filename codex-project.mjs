@@ -157,8 +157,21 @@ export async function prepare(id, state, text, job, fail, wake) {
     instruction,
     redact: (msg) =>
       [proof, key, room].reduce((s, v) => s.replaceAll(v, "[redacted]"), msg),
-    async finish() {
-      const rows = await post(c, { op: "read", after });
+    async finish(cancelled = () => false) {
+      // Retry reads only. Never reapply a patch or replay a prompt.
+      let rows;
+      for (const delay of [0, 400, 1200]) {
+        if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+        if (cancelled()) throw Error("Cancelled");
+        try {
+          rows = await post(c, { op: "read", after });
+        } catch (err) {
+          if (delay === 1200) throw err;
+          continue;
+        }
+        if (rows.length >= 2) break;
+      }
+      if (cancelled()) throw Error("Cancelled");
       const events = rows.map((row) => open(c, row));
       if (
         events.length !== 2 ||
@@ -177,7 +190,7 @@ export async function prepare(id, state, text, job, fail, wake) {
           : "review";
       return (
         result +
-        (action ? " · `python3 projects.py " + action + " " + id + "`" +
+        (action ? (action === "approve" ? " · `t3-cloud approve " : " · `python3 projects.py review ") + id + "`" +
           (action === "review" ? " · Open linked branches in T3 with `t3-cloud worktree " + id + "`" : "") : "")
       );
     },

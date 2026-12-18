@@ -38,7 +38,7 @@ def project(ref):
 def main():
     if sys.argv[1:2] == ["update"]:
         execute(sys.executable, root / "update.py", *sys.argv[2:])
-    if sys.argv[1:2] and sys.argv[1] in ("materialize", "publish", "review", "worktree"):
+    if sys.argv[1:2] and sys.argv[1] in ("materialize", "publish", "review", "worktree", "approve"):
         execute(sys.executable, root / "projects.py", *sys.argv[1:])
     parser = argparse.ArgumentParser(description="Local controls for Claude Cloud and Codex Cloud in T3.")
     commands = parser.add_subparsers(dest="cmd", required=True)
@@ -67,6 +67,8 @@ def main():
     ops.add_parser("grant", help="Pipe a scoped test grant to a trusted machine").add_argument("days", type=int, choices=range(1,91), metavar="DAYS")
     team = commands.add_parser("team", help="Connect initialized threads with native queued messaging")
     team.add_argument("project")
+    team.add_argument("--recover", action="store_true", help="Collect pending reports from confirmed assignments without replaying sends")
+    commands.add_parser("approve", help="Approve a completed clean plan for one thread")
     team.add_argument("--limit", type=int, default=10)
     team.add_argument("--minutes", type=int, default=60)
     commands.add_parser("update", help="Check or apply a verified bridge release")
@@ -76,7 +78,7 @@ def main():
     commands.add_parser("publish", help="Publish reviewed changes with explicit digest confirmation")
     launch = commands.add_parser("launch", help="Request an interactive team in the T3 workflow UI")
     launch.add_argument("project")
-    launch.add_argument("--key", required=True, help="Unique T3 workflow key, reused on retry")
+    launch.add_argument("--key", help="Override the stable project launch key")
     providers = ("claude-cloud", "codex-cloud")
     launch.add_argument("--lead", choices=providers, default="claude-cloud")
     launch.add_argument("--worker", choices=providers, action="append", help="Repeat for up to four workers")
@@ -116,13 +118,20 @@ def main():
     folder = project(args.project)
     if cmd == "launch":
         workers = args.worker or ["codex-cloud"]
+        if args.key is None:
+            sys.path.insert(0, str(root))
+            from projects import registry
+            config = json.loads(registry(folder).read_text())
+            if not config.get("team"):
+                sys.exit("Register a team project before launching.")
+            args.key = "team-" + config["team"]
         if len(workers)>4 or not args.key.strip():
             parser.error("Use a nonempty key and one to four workers.")
         payload = dict(project=str(folder.resolve()), lead=args.lead, workers=workers)
         execute("t3", "workflow", "start", "cloud-team", "--key", args.key,
                 "--input", json.dumps(payload), "--json")
     if cmd == "team":
-        run("coordinate", folder, "--native-queue", "--peer-messages",
+        run("coordinate", folder, "--native-queue", "--peer-messages", *(["--recover"] if args.recover else []),
             "--limit", args.limit, "--minutes", args.minutes)
     run("projects", "add-to-t3" if cmd == "add" else "check", folder)
 

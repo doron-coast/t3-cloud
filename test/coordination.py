@@ -98,6 +98,18 @@ with tempfile.TemporaryDirectory() as tmp:
         assert (next(home.glob("fake-*")) / "repos/service/blob").read_bytes() == (
             home / "service/blob"
         ).read_bytes()
+        assert "without resending" in send(codex, c, "DROP-STREAM")
+        send(codex, c, "TERMINAL-FAIL", error=True)
+        bad = "NO-RETURN DROP-STREAM"
+        send(codex, c, bad, error=True)
+        codex.terminate()
+        codex.wait()
+        codex = start("bridge.mjs", "--codex", root / "test/codex")
+        rpc(codex, "session/resume", cwd=str(folder), sessionId=c)
+        failure, _ = rpc(codex, "session/prompt", error=True, sessionId=c,
+                         prompt=[dict(type="text", text=bad)])
+        assert "Nothing resent" in failure["message"]
+        send(codex, c, "verify again")
         summary = send(codex, c, "TEAM CHANGES")
         assert "Proposed changes" in summary and "result" in summary
         assert "Review digest" not in summary and "+service data" not in summary
